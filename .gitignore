@@ -1,0 +1,31 @@
+# Compiled objects
+*.o
+*.obj
+
+# Executables
+*.exe
+*.out
+a.out
+
+# Shared/static libraries
+*.so
+*.so.*
+*.dylib
+*.a
+*.lib
+
+# Archives (keep vendored tarballs tracked explicitly)
+# *.tar.gz
+# *.tgz
+# *.zip
+
+# Editor/IDE files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
