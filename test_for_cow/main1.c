@@ -24,7 +24,7 @@ int main()
     while (fgets(line, 256, maps_fd)) {
         /* 格式化对应列的数据，并判断是否是需要查找的模块 */
         //puts(line);
-        sscanf(line, "%lx-%lx %4c %lx %*x:%*x %lu %s", &start_addr, &end_addr,  attr, &offset, &inode, module_path);
+        sscanf(line, "%lx-%lx %4c %lx %*x:%*x %lu %255s", &start_addr, &end_addr,  attr, &offset, &inode, module_path);
         
         puts(line);
         /* 如果当前模块路径匹配，说明找到了需要的动态链接库 */
@@ -38,7 +38,11 @@ int main()
     printf("%16lx\n", *(long *)(start_addr+0x105));
     printhello_addr = start_addr+0x105;
     
-    mprotect(start_addr, getpagesize(), PROT_READ | PROT_WRITE | PROT_EXEC);
+    if (mprotect((void *)start_addr, getpagesize(), PROT_READ | PROT_WRITE | PROT_EXEC) != 0) {
+        perror("mprotect failed");
+        fclose(maps_fd);
+        return -1;
+    }
 	void (*function)(void) = (void (*)(void))printhello_addr;
 	function();
 	
@@ -46,6 +50,8 @@ int main()
 	//加载动态库 
 	
 	
+	fclose(maps_fd);
+
 	for(;;)
 	{
 		printf("orign print:");
