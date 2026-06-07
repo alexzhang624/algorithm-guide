@@ -8,25 +8,38 @@
 
 int main()
 {
-
-
     WSADATA wsaData;
     SOCKET  socketC;
     SOCKADDR_IN serverAddr;
     char sendbuf[BUF_SIZE] = "Hello UDP World!";
+    int nRet;
 
-    WSAStartup(MAKEWORD(1,1), &wsaData);
+    nRet = WSAStartup(MAKEWORD(1,1), &wsaData);
+    if (nRet != 0) {
+        fprintf(stderr, "WSAStartup failed: %d\n", nRet);
+        return 1;
+    }
 
     socketC = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (socketC == INVALID_SOCKET) {
+        fprintf(stderr, "socket() failed: %d\n", WSAGetLastError());
+        WSACleanup();
+        return 1;
+    }
 
     serverAddr.sin_family = AF_INET;
     serverAddr.sin_port = htons(5679);
     serverAddr.sin_addr.s_addr = inet_addr("192.168.2.3");
 
-    sendto(socketC, sendbuf, sizeof(sendbuf), 0, (SOCKADDR*)&serverAddr, sizeof(serverAddr));
+    nRet = sendto(socketC, sendbuf, sizeof(sendbuf), 0, (SOCKADDR*)&serverAddr, sizeof(serverAddr));
+    if (nRet == SOCKET_ERROR) {
+        fprintf(stderr, "sendto() failed: %d\n", WSAGetLastError());
+        closesocket(socketC);
+        WSACleanup();
+        return 1;
+    }
 
     closesocket(socketC);
-
     WSACleanup();
 
     printf("Hello world!\n");
@@ -34,8 +47,8 @@ int main()
 }
 
 /*
-//ÎÄ¼ş:tcp_c.c
-//ÃèÊö:tcp¿Í»§¶ËÔ´³ÌĞò
+//æ–‡ä»¶:tcp_c.c
+//æè¿°:tcpå®¢æˆ·ç«¯æºç¨‹åº
 #include <stdio.h>
 #include <winsock2.h>
 #pragma comment(lib, "WS2_32.lib")
@@ -47,25 +60,43 @@ int main(int argc, char* argv)
     SOCKADDR_IN serverAddr;
     SOCKET socketC;
     char sendbuf[BUF_SIZE] = "Hello TCP World!";
+    int nRet;
 
-    WSAStartup(MAKEWORD(1,1), &wsaData);
+    nRet = WSAStartup(MAKEWORD(1,1), &wsaData);
+    if (nRet != 0) {
+        fprintf(stderr, "WSAStartup failed: %d\n", nRet);
+        return 1;
+    }
 
     socketC = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (socketC == INVALID_SOCKET) {
+        fprintf(stderr, "socket() failed: %d\n", WSAGetLastError());
+        WSACleanup();
+        return 1;
+    }
 
     serverAddr.sin_family = AF_INET;
     serverAddr.sin_port = htons(5678);
     serverAddr.sin_addr.s_addr = inet_addr("127.0.0.1");
 
-    connect(socketC, (SOCKADDR*)&serverAddr, sizeof(serverAddr));
+    if (connect(socketC, (SOCKADDR*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR) {
+        fprintf(stderr, "connect() failed: %d\n", WSAGetLastError());
+        closesocket(socketC);
+        WSACleanup();
+        return 1;
+    }
 
-    send(socketC, sendbuf,sizeof(sendbuf), 0);
+    nRet = send(socketC, sendbuf, sizeof(sendbuf), 0);
+    if (nRet == SOCKET_ERROR) {
+        fprintf(stderr, "send() failed: %d\n", WSAGetLastError());
+    }
 
     closesocket(socketC);
-
     WSACleanup();
+    return 0;
 }
-//ÎÄ¼ş:tcp_s.c
-//ÃèÊö:tcp·şÎñÆ÷¶ËÔ´³ÌĞò
+//æ–‡ä»¶:tcp_s.c
+//æè¿°:tcpæœåŠ¡å™¨ç«¯æºç¨‹åº
 #include <stdio.h>
 #include <winsock2.h>
 #pragma comment(lib, "WS2_32.lib")
@@ -80,33 +111,62 @@ int main(int argc, char** argv)
     int nRet = -1;
     char recvbuf[BUF_SIZE];
 
-    WSAStartup(MAKEWORD(1,1), &wsaData);
+    nRet = WSAStartup(MAKEWORD(1,1), &wsaData);
+    if (nRet != 0) {
+        fprintf(stderr, "WSAStartup failed: %d\n", nRet);
+        return 1;
+    }
 
     socketL = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (socketL == INVALID_SOCKET) {
+        fprintf(stderr, "socket() failed: %d\n", WSAGetLastError());
+        WSACleanup();
+        return 1;
+    }
 
     serverAddr.sin_family      = AF_INET;
     serverAddr.sin_port        = htons(5678);
     serverAddr.sin_addr.s_addr = htonl(INADDR_ANY);
 
-    bind(socketL, (SOCKADDR*)&serverAddr, sizeof(serverAddr));
+    if (bind(socketL, (SOCKADDR*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR) {
+        fprintf(stderr, "bind() failed: %d\n", WSAGetLastError());
+        closesocket(socketL);
+        WSACleanup();
+        return 1;
+    }
 
-    listen(socketL, 5);
+    if (listen(socketL, 5) == SOCKET_ERROR) {
+        fprintf(stderr, "listen() failed: %d\n", WSAGetLastError());
+        closesocket(socketL);
+        WSACleanup();
+        return 1;
+    }
 
     socketC = accept(socketL, NULL, NULL);
-    if (socket != INVALID_SOCKET)
+    if (socketC == INVALID_SOCKET)
     {
-        nRet = recv(socketC, recvbuf, sizeof(recvbuf), 0);
-        if (nRet > 0)
-            printf("%s ", recvbuf);
+        fprintf(stderr, "accept() failed: %d\n", WSAGetLastError());
+        closesocket(socketL);
+        WSACleanup();
+        return 1;
     }
+
+    nRet = recv(socketC, recvbuf, sizeof(recvbuf), 0);
+    if (nRet > 0)
+        printf("%s ", recvbuf);
+    else if (nRet == 0)
+        fprintf(stderr, "Connection closed by peer\n");
+    else
+        fprintf(stderr, "recv() failed: %d\n", WSAGetLastError());
 
     closesocket(socketC);
     closesocket(socketL);
 
     WSACleanup();
+    return 0;
 }
-//ÎÄ¼ş:udp_c.c
-//ÃèÊö:udp¿Í»§¶ËÔ´³ÌĞò
+//æ–‡ä»¶:udp_c.c
+//æè¿°:udpå®¢æˆ·ç«¯æºç¨‹åº
 #include <stdio.h>
 #include <winsock2.h>
 #pragma comment(lib, "WS2_32.lib")
@@ -118,23 +178,36 @@ int main(int argc, char** argv)
     SOCKET  socketC;
     SOCKADDR_IN serverAddr;
     char sendbuf[BUF_SIZE] = "Hello UDP World!";
+    int nRet;
 
-    WSAStartup(MAKEWORD(1,1), &wsaData);
+    nRet = WSAStartup(MAKEWORD(1,1), &wsaData);
+    if (nRet != 0) {
+        fprintf(stderr, "WSAStartup failed: %d\n", nRet);
+        return 1;
+    }
 
     socketC = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (socketC == INVALID_SOCKET) {
+        fprintf(stderr, "socket() failed: %d\n", WSAGetLastError());
+        WSACleanup();
+        return 1;
+    }
 
     serverAddr.sin_family = AF_INET;
     serverAddr.sin_port = htons(5679);
     serverAddr.sin_addr.s_addr = inet_addr("127.0.0.1");
 
-    sendto(socketC, sendbuf, sizeof(sendbuf), 0, (SOCKADDR*)&serverAddr, sizeof(serverAddr));
+    nRet = sendto(socketC, sendbuf, sizeof(sendbuf), 0, (SOCKADDR*)&serverAddr, sizeof(serverAddr));
+    if (nRet == SOCKET_ERROR) {
+        fprintf(stderr, "sendto() failed: %d\n", WSAGetLastError());
+    }
 
     closesocket(socketC);
-
     WSACleanup();
+    return 0;
 }
-//ÎÄ¼ş:udp_s.c
-//ÃèÊö:udp·şÎñÆ÷¶ËÔ´³ÌĞò
+//æ–‡ä»¶:udp_s.c
+//æè¿°:udpæœåŠ¡å™¨ç«¯æºç¨‹åº
 #include <stdio.h>
 #include <winsock2.h>
 #pragma comment(lib, "WS2_32.lib")
@@ -146,23 +219,43 @@ int main(int argc, char** argv)
     SOCKET  socketC;
     SOCKADDR_IN serverAddr;
     char recvbuf[BUF_SIZE];
+    int nRet;
 
-    WSAStartup(MAKEWORD(1,1), &wsaData);
+    nRet = WSAStartup(MAKEWORD(1,1), &wsaData);
+    if (nRet != 0) {
+        fprintf(stderr, "WSAStartup failed: %d\n", nRet);
+        return 1;
+    }
 
     socketC = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (socketC == INVALID_SOCKET) {
+        fprintf(stderr, "socket() failed: %d\n", WSAGetLastError());
+        WSACleanup();
+        return 1;
+    }
 
     serverAddr.sin_family = AF_INET;
     serverAddr.sin_port = htons(5679);
     serverAddr.sin_addr.s_addr = htonl(INADDR_ANY);
 
-    bind(socketC, (SOCKADDR*)&serverAddr, sizeof(serverAddr));
+    if (bind(socketC, (SOCKADDR*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR) {
+        fprintf(stderr, "bind() failed: %d\n", WSAGetLastError());
+        closesocket(socketC);
+        WSACleanup();
+        return 1;
+    }
 
-    int nRet = recvfrom(socketC, recvbuf, sizeof(recvbuf), 0, 0, 0);
+    nRet = recvfrom(socketC, recvbuf, sizeof(recvbuf), 0, 0, 0);
     if (nRet > 0)
         printf("%s ", recvbuf);
+    else if (nRet == 0)
+        fprintf(stderr, "No data received\n");
+    else
+        fprintf(stderr, "recvfrom() failed: %d\n", WSAGetLastError());
 
     closesocket(socketC);
 
     WSACleanup();
+    return 0;
 }
 */
